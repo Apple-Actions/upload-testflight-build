@@ -34441,6 +34441,7 @@ var import_xmlbuilder = __toESM(require_lib2(), 1);
 var debug2 = false;
 var maxObjectSize = 100 * 1e3 * 1e3;
 var maxObjectCount = 32768;
+var maxExpandedObjectCount = 1e6;
 var EPOCH = 9783072e5;
 var UID = class {
   UID;
@@ -34488,7 +34489,23 @@ function parseBuffer(buffer) {
       console.log("Offset for Object #" + i + " is " + offsetTable[i] + " [" + offsetTable[i].toString(16) + "]");
     }
   }
+  let expandedObjectCount = 0;
+  const objectsBeingParsed = /* @__PURE__ */ new Set();
   function parseObject(tableOffset) {
+    if (++expandedObjectCount > maxExpandedObjectCount) {
+      throw new Error("maxExpandedObjectCount exceeded");
+    }
+    if (objectsBeingParsed.has(tableOffset)) {
+      throw new Error("Circular reference detected at object #" + tableOffset);
+    }
+    objectsBeingParsed.add(tableOffset);
+    try {
+      return parseObjectAt(tableOffset);
+    } finally {
+      objectsBeingParsed.delete(tableOffset);
+    }
+  }
+  function parseObjectAt(tableOffset) {
     const offset = offsetTable[tableOffset];
     const type = buffer[offset];
     const objType = (type & 240) >> 4;
@@ -34561,7 +34578,7 @@ function parseBuffer(buffer) {
       }
     }
     function parseDate() {
-      if (objInfo != 3) {
+      if (objInfo !== 3) {
         console.error("Unknown date type :" + objInfo + ". Parsing anyway...");
       }
       const dateBuffer = buffer.slice(offset + 1, offset + 9);
@@ -34570,20 +34587,16 @@ function parseBuffer(buffer) {
     function parseData() {
       let dataoffset = 1;
       let length = objInfo;
-      if (objInfo == 15) {
+      if (objInfo === 15) {
         const int_type = buffer[offset + 1];
         const intType = (int_type & 240) / 16;
-        if (intType != 1) {
+        if (intType !== 1) {
           console.error("0x4: UNEXPECTED LENGTH-INT TYPE! " + intType);
         }
         const intInfo = int_type & 15;
         const intLength = Math.pow(2, intInfo);
         dataoffset = 2 + intLength;
-        if (intLength < 3) {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        } else {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        }
+        length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
       }
       if (length < maxObjectSize) {
         return buffer.slice(offset + dataoffset, offset + dataoffset + length);
@@ -34595,20 +34608,16 @@ function parseBuffer(buffer) {
       let enc = "utf8";
       let length = objInfo;
       let stroffset = 1;
-      if (objInfo == 15) {
+      if (objInfo === 15) {
         const int_type = buffer[offset + 1];
         const intType = (int_type & 240) / 16;
-        if (intType != 1) {
+        if (intType !== 1) {
           console.error("UNEXPECTED LENGTH-INT TYPE! " + intType);
         }
         const intInfo = int_type & 15;
         const intLength = Math.pow(2, intInfo);
         stroffset = 2 + intLength;
-        if (intLength < 3) {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        } else {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        }
+        length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
       }
       length *= utf16Flag ? 2 : 1;
       if (length < maxObjectSize) {
@@ -34624,20 +34633,16 @@ function parseBuffer(buffer) {
     function parseArray() {
       let length = objInfo;
       let arrayoffset = 1;
-      if (objInfo == 15) {
+      if (objInfo === 15) {
         const int_type = buffer[offset + 1];
         const intType = (int_type & 240) / 16;
-        if (intType != 1) {
+        if (intType !== 1) {
           console.error("0xa: UNEXPECTED LENGTH-INT TYPE! " + intType);
         }
         const intInfo = int_type & 15;
         const intLength = Math.pow(2, intInfo);
         arrayoffset = 2 + intLength;
-        if (intLength < 3) {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        } else {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        }
+        length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
       }
       if (length * objectRefSize > maxObjectSize) {
         throw new Error("Too little heap space available!");
@@ -34652,20 +34657,16 @@ function parseBuffer(buffer) {
     function parseDictionary() {
       let length = objInfo;
       let dictoffset = 1;
-      if (objInfo == 15) {
+      if (objInfo === 15) {
         const int_type = buffer[offset + 1];
         const intType = (int_type & 240) / 16;
-        if (intType != 1) {
+        if (intType !== 1) {
           console.error("0xD: UNEXPECTED LENGTH-INT TYPE! " + intType);
         }
         const intInfo = int_type & 15;
         const intLength = Math.pow(2, intInfo);
         dictoffset = 2 + intLength;
-        if (intLength < 3) {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        } else {
-          length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
-        }
+        length = readUInt(buffer.slice(offset + 2, offset + 2 + intLength));
       }
       if (length * 2 * objectRefSize > maxObjectSize) {
         throw new Error("Too little heap space available!");
@@ -34682,7 +34683,7 @@ function parseBuffer(buffer) {
         if (debug2) {
           console.log("  DICT #" + tableOffset + ": Mapped " + key + " to " + val);
         }
-        dict[key] = val;
+        Object.defineProperty(dict, key, { value: val, enumerable: true, writable: true, configurable: true });
       }
       return dict;
     }
