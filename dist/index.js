@@ -28162,7 +28162,7 @@ var require_dom_parser = __commonJS({
     var NAMESPACE = conventions.NAMESPACE;
     var ParseError = errors.ParseError;
     var XMLReader = sax.XMLReader;
-    function normalizeLineEndings(input) {
+    function normalizeLineEndings2(input) {
       return input.replace(/\r[\n\u0085]/g, "\n").replace(/[\r\u0085\u2028\u2029]/g, "\n");
     }
     function DOMParser2(options) {
@@ -28178,7 +28178,7 @@ var require_dom_parser = __commonJS({
       } else if (options.errorHandler) {
         options.errorHandler("warning", "The `errorHandler` option has been deprecated, use `onError` instead!", this);
       }
-      this.normalizeLineEndings = options.normalizeLineEndings || normalizeLineEndings;
+      this.normalizeLineEndings = options.normalizeLineEndings || normalizeLineEndings2;
       this.locator = !!options.locator;
       this.xmlns = this.assign(/* @__PURE__ */ Object.create(null), options.xmlns);
     }
@@ -28407,7 +28407,7 @@ var require_dom_parser = __commonJS({
     }
     exports.__DOMHandler = DOMHandler;
     exports.DOMParser = DOMParser2;
-    exports.normalizeLineEndings = normalizeLineEndings;
+    exports.normalizeLineEndings = normalizeLineEndings2;
     exports.onErrorStopParsing = onErrorStopParsing;
     exports.onWarningStopParsing = onWarningStopParsing;
   }
@@ -33889,6 +33889,16 @@ var import_adm_zip = __toESM(require_adm_zip(), 1);
 // node_modules/plist/dist/parse.js
 var import_xmldom = __toESM(require_lib(), 1);
 
+// node_modules/plist/dist/safe-key.js
+function assertSafeKey(key) {
+  if (typeof key !== "string") {
+    throw new Error(`Invalid plist dictionary key of type ${typeof key}`);
+  }
+  if (key === "__proto__") {
+    throw new Error("__proto__ keys can lead to prototype pollution. More details on CVE-2022-22912");
+  }
+}
+
 // node_modules/plist/dist/parse-binary.js
 var EPOCH_2001 = 9783072e5;
 function readSizedInt(view, offset, size) {
@@ -33915,18 +33925,70 @@ function parseBinary(data) {
   if (header !== "bplist00") {
     throw new Error("Invalid binary plist: bad magic");
   }
+  if (len < 8 + 32) {
+    throw new Error("Invalid binary plist: file too short");
+  }
   const trailerOffset = len - 32;
   const offsetTableOffsetSize = view.getUint8(trailerOffset + 6);
   const objectRefSize = view.getUint8(trailerOffset + 7);
   const numObjects = readSizedInt(view, trailerOffset + 8, 8);
   const topObject = readSizedInt(view, trailerOffset + 16, 8);
   const offsetTableOffset = readSizedInt(view, trailerOffset + 24, 8);
+  if (![1, 2, 4, 8].includes(offsetTableOffsetSize) || ![1, 2, 4, 8].includes(objectRefSize)) {
+    throw new Error("Invalid binary plist: bad trailer int size");
+  }
+  if (numObjects < 1 || topObject >= numObjects || offsetTableOffset < 8 || offsetTableOffset + numObjects * offsetTableOffsetSize > trailerOffset) {
+    throw new Error("Invalid binary plist: bad trailer");
+  }
   const offsets = [];
   for (let i = 0; i < numObjects; i++) {
-    offsets.push(readSizedInt(view, offsetTableOffset + i * offsetTableOffsetSize, offsetTableOffsetSize));
+    const objOffset = readSizedInt(view, offsetTableOffset + i * offsetTableOffsetSize, offsetTableOffsetSize);
+    if (objOffset < 8 || objOffset >= offsetTableOffset) {
+      throw new Error(`Invalid binary plist: bad offset for object ${i}`);
+    }
+    offsets.push(objOffset);
+  }
+  const cache = /* @__PURE__ */ new Map();
+  const inProgress = /* @__PURE__ */ new Set();
+  const objectAreaEnd = offsetTableOffset;
+  let budget = objectAreaEnd - 8;
+  function claim(offset, byteLength) {
+    if (!Number.isSafeInteger(byteLength) || byteLength > objectAreaEnd - offset) {
+      throw new Error("Invalid binary plist: object extends past object area");
+    }
+    budget -= byteLength;
+    if (budget < 0) {
+      throw new Error("Invalid binary plist: overlapping objects");
+    }
+  }
+  function readRef(offset) {
+    const ref = readSizedInt(view, offset, objectRefSize);
+    if (ref >= numObjects) {
+      throw new Error(`Invalid binary plist: object ref ${ref} out of range`);
+    }
+    return ref;
   }
   function parseObject(index) {
-    let offset = offsets[index];
+    const objOffset = offsets[index];
+    const cached = cache.get(objOffset);
+    if (cached !== void 0)
+      return cached;
+    if (inProgress.has(objOffset)) {
+      throw new Error("Invalid binary plist: circular object reference");
+    }
+    inProgress.add(objOffset);
+    try {
+      const value = parseObjectUncached(objOffset);
+      if (!(value instanceof Date) && !(value instanceof Uint8Array)) {
+        cache.set(objOffset, value);
+      }
+      return value;
+    } finally {
+      inProgress.delete(objOffset);
+    }
+  }
+  function parseObjectUncached(objOffset) {
+    let offset = objOffset;
     const marker = view.getUint8(offset);
     const type = marker >> 4;
     let size = marker & 15;
@@ -33969,9 +34031,13 @@ function parseBinary(data) {
         return new Date(timestamp * 1e3 + EPOCH_2001);
       }
       case 4: {
+        if (size > objectAreaEnd - offset) {
+          throw new Error("Invalid binary plist: object extends past object area");
+        }
         return new Uint8Array(data.buffer, data.byteOffset + offset, size);
       }
       case 5: {
+        claim(offset, size);
         let s = "";
         for (let i = 0; i < size; i++) {
           s += String.fromCharCode(view.getUint8(offset + i));
@@ -33979,6 +34045,7 @@ function parseBinary(data) {
         return s;
       }
       case 6: {
+        claim(offset, size * 2);
         let s = "";
         for (let i = 0; i < size; i++) {
           s += String.fromCharCode(view.getUint16(offset + i * 2));
@@ -33990,19 +34057,22 @@ function parseBinary(data) {
         return { UID: readSizedInt(view, offset, byteCount) };
       }
       case 10: {
+        claim(offset, size * objectRefSize);
         const arr = [];
         for (let i = 0; i < size; i++) {
-          const ref = readSizedInt(view, offset + i * objectRefSize, objectRefSize);
+          const ref = readRef(offset + i * objectRefSize);
           arr.push(parseObject(ref));
         }
         return arr;
       }
       case 13: {
+        claim(offset, size * 2 * objectRefSize);
         const dict = {};
         for (let i = 0; i < size; i++) {
-          const keyRef = readSizedInt(view, offset + i * objectRefSize, objectRefSize);
-          const valRef = readSizedInt(view, offset + (size + i) * objectRefSize, objectRefSize);
+          const keyRef = readRef(offset + i * objectRefSize);
+          const valRef = readRef(offset + (size + i) * objectRefSize);
           const key = parseObject(keyRef);
+          assertSafeKey(key);
           dict[key] = parseObject(valRef);
         }
         return dict;
@@ -34074,6 +34144,7 @@ var OpenStepParser = class {
         return obj;
       }
       const key = this.parseValue();
+      assertSafeKey(key);
       this.skipWhitespaceAndComments();
       if (this.pos >= this.input.length || this.input[this.pos] !== "=")
         throw new Error(`Expected '=' after key "${key}" at position ${this.pos}`);
@@ -34202,6 +34273,9 @@ function parseOpenStep(input) {
 }
 
 // node_modules/plist/dist/parse.js
+function normalizeLineEndings(input) {
+  return input.replace(/\r\n?/g, "\n");
+}
 function base64ToUint8Array(base64) {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -34245,7 +34319,7 @@ function parse(xml) {
       return parseOpenStep(xml);
     }
   }
-  const doc = new import_xmldom.DOMParser().parseFromString(xml, "text/xml");
+  const doc = new import_xmldom.DOMParser({ normalizeLineEndings }).parseFromString(xml, "text/xml");
   const root = doc.documentElement;
   invariant(root !== null && root.nodeName === "plist", "malformed document. First element should be <plist>");
   let plist = parsePlistXML(root);
