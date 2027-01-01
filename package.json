@@ -38,7 +38,7 @@
     "plist": "~5.1.2"
   },
   "devDependencies": {
-    "@types/node": "~24.19.2",
+    "@types/node": "~24.19.5",
     "esbuild": "~0.28.2",
     "eslint": "~10.17.0",
     "eslint-plugin-github": "~6.1.2",
