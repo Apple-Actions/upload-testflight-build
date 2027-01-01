@@ -4084,7 +4084,7 @@ var require_util2 = __commonJS({
     var { performance: performance2 } = __require("node:perf_hooks");
     var { isBlobLike, ReadableStreamFrom, isValidHTTPToken, normalizedMethodRecordsBase } = require_util();
     var assert = __require("node:assert");
-    var { isUint8Array } = __require("node:util/types");
+    var { isUint8Array: isUint8Array2 } = __require("node:util/types");
     var { webidl } = require_webidl();
     var supportedHashes = [];
     var crypto2;
@@ -4664,7 +4664,7 @@ var require_util2 = __commonJS({
         if (done) {
           return Buffer.concat(bytes, byteLength);
         }
-        if (!isUint8Array(chunk)) {
+        if (!isUint8Array2(chunk)) {
           throw new TypeError("Received non-Uint8Array chunk");
         }
         bytes.push(chunk);
@@ -5438,7 +5438,7 @@ var require_body = __commonJS({
     var { Blob: Blob2 } = __require("node:buffer");
     var assert = __require("node:assert");
     var { isErrored, isDisturbed } = __require("node:stream");
-    var { isArrayBuffer } = __require("node:util/types");
+    var { isArrayBuffer: isArrayBuffer2 } = __require("node:util/types");
     var { serializeAMimeType } = require_data_url();
     var { multipartFormDataParser } = require_formdata_parser();
     var random;
@@ -5492,7 +5492,7 @@ var require_body = __commonJS({
       } else if (object instanceof URLSearchParams) {
         source = object.toString();
         type = "application/x-www-form-urlencoded;charset=UTF-8";
-      } else if (isArrayBuffer(object)) {
+      } else if (isArrayBuffer2(object)) {
         source = new Uint8Array(object.slice());
       } else if (ArrayBuffer.isView(object)) {
         source = new Uint8Array(object.buffer.slice(object.byteOffset, object.byteOffset + object.byteLength));
@@ -15066,7 +15066,7 @@ var require_util4 = __commonJS({
           if (encoding === "failure") {
             encoding = "UTF-8";
           }
-          return decode(bytes, encoding);
+          return decode2(bytes, encoding);
         }
         case "ArrayBuffer": {
           const sequence = combineByteSequences(bytes);
@@ -15083,7 +15083,7 @@ var require_util4 = __commonJS({
         }
       }
     }
-    function decode(ioQueue, encoding) {
+    function decode2(ioQueue, encoding) {
       const bytes = combineByteSequences(ioQueue);
       const BOMEncoding = BOMSniffing(bytes);
       let slice = 0;
@@ -22664,7 +22664,7 @@ var require_dom = __commonJS({
     var CDATA_SECTION_NODE = NodeType.CDATA_SECTION_NODE = 4;
     var ENTITY_REFERENCE_NODE = NodeType.ENTITY_REFERENCE_NODE = 5;
     var ENTITY_NODE = NodeType.ENTITY_NODE = 6;
-    var PROCESSING_INSTRUCTION_NODE = NodeType.PROCESSING_INSTRUCTION_NODE = 7;
+    var PROCESSING_INSTRUCTION_NODE2 = NodeType.PROCESSING_INSTRUCTION_NODE = 7;
     var COMMENT_NODE2 = NodeType.COMMENT_NODE = 8;
     var DOCUMENT_NODE = NodeType.DOCUMENT_NODE = 9;
     var DOCUMENT_TYPE_NODE = NodeType.DOCUMENT_TYPE_NODE = 10;
@@ -24723,7 +24723,7 @@ var require_dom = __commonJS({
     function ProcessingInstruction(symbol) {
       checkSymbol(symbol);
     }
-    ProcessingInstruction.prototype.nodeType = PROCESSING_INSTRUCTION_NODE;
+    ProcessingInstruction.prototype.nodeType = PROCESSING_INSTRUCTION_NODE2;
     _extends(ProcessingInstruction, CharacterData);
     function XMLSerializer() {
     }
@@ -24992,7 +24992,7 @@ var require_dom = __commonJS({
                 }
                 buf.push(">");
                 return null;
-              case PROCESSING_INSTRUCTION_NODE:
+              case PROCESSING_INSTRUCTION_NODE2:
                 if (requireWellFormed) {
                   if (!g.NCName_exact.test(n.target) || n.target.toLowerCase() === "xml") {
                     throw new DOMException2(
@@ -25128,7 +25128,7 @@ var require_dom = __commonJS({
                   if (n.nodeType === ELEMENT_NODE || n.nodeType === DOCUMENT_FRAGMENT_NODE) {
                     return true;
                   }
-                  if (n.nodeType === PROCESSING_INSTRUCTION_NODE || n.nodeType === COMMENT_NODE2) {
+                  if (n.nodeType === PROCESSING_INSTRUCTION_NODE2 || n.nodeType === COMMENT_NODE2) {
                     return null;
                   }
                   buf.push(n.nodeValue);
@@ -33889,6 +33889,22 @@ var import_adm_zip = __toESM(require_adm_zip(), 1);
 // node_modules/plist/dist/parse.js
 var import_xmldom = __toESM(require_lib(), 1);
 
+// node_modules/plist/dist/bplist.js
+var BPLIST_MAGIC_PREFIX = "bplist0";
+var BPLIST_MAGIC = `${BPLIST_MAGIC_PREFIX}0`;
+var EPOCH_2001 = 9783072e5;
+
+// node_modules/plist/dist/integer.js
+var MIN_INTEGER = -(2n ** 63n);
+var MAX_INTEGER = 2n ** 64n - 1n;
+function isIntegerInRange(value) {
+  return value >= MIN_INTEGER && value <= MAX_INTEGER;
+}
+function toIntegerResult(value, bigint) {
+  const number = Number(value);
+  return bigint && !Number.isSafeInteger(number) ? value : number;
+}
+
 // node_modules/plist/dist/safe-key.js
 function assertSafeKey(key) {
   if (typeof key !== "string") {
@@ -33898,9 +33914,95 @@ function assertSafeKey(key) {
     throw new Error("__proto__ keys can lead to prototype pollution. More details on CVE-2022-22912");
   }
 }
+var ObjectPrototype = Object.prototype;
+function defineValue(dict, key, value) {
+  if (!(key in ObjectPrototype)) {
+    dict[key] = value;
+    return;
+  }
+  Object.defineProperty(dict, key, {
+    __proto__: null,
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true
+  });
+}
+
+// node_modules/plist/dist/is.js
+var ObjectPrototype2 = Object.prototype;
+var ArrayPrototype = Array.prototype;
+var getPrototypeOf = Object.getPrototypeOf;
+var getTime = Date.prototype.getTime;
+var byteLengthGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength").get;
+var typedArrayTagGetter = Object.getOwnPropertyDescriptor(getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
+function mayBeBranded(value, skip) {
+  if (typeof value !== "object" || value === null || ArrayBuffer.isView(value))
+    return false;
+  const proto = getPrototypeOf(value);
+  return proto !== ObjectPrototype2 && proto !== null && proto !== ArrayPrototype && proto !== skip;
+}
+function isDate(value) {
+  if (!mayBeBranded(value, ArrayBuffer.prototype))
+    return false;
+  try {
+    getTime.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function isArrayBuffer(value) {
+  if (!mayBeBranded(value, Date.prototype))
+    return false;
+  try {
+    byteLengthGetter.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function isUint8Array(value) {
+  return ArrayBuffer.isView(value) && typedArrayTagGetter.call(value) === "Uint8Array";
+}
+
+// node_modules/plist/dist/operations.js
+var defaultBuildOperations = Object.freeze({
+  typeOf: (value) => value === null ? "null" : typeof value,
+  toPrimitive: (value) => value,
+  kindOf: (value) => Array.isArray(value) ? "array" : isDate(value) ? "date" : ArrayBuffer.isView(value) || isArrayBuffer(value) ? "data" : "dict",
+  timeOf: (date) => date.getTime(),
+  bytesOf: (data) => !ArrayBuffer.isView(data) ? new Uint8Array(data) : isUint8Array(data) ? data : new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+  lengthOf: (array) => array.length,
+  keysOf: (dict) => Object.keys(dict),
+  get: (value, key) => value[key]
+});
+function mergeOperations(defaults, overrides) {
+  if (!overrides)
+    return defaults;
+  const merged = {};
+  const keys = objectKeys(defaults);
+  for (let i = 0; i < keys.length; i++) {
+    merged[keys[i]] = overrides[keys[i]] ?? defaults[keys[i]];
+  }
+  return merged;
+}
+var objectKeys = Object.keys;
+var defaultParseOperations = Object.freeze({
+  fromPrimitive: (value) => value,
+  createDate: (time) => new Date(time),
+  createData: (bytes) => bytes,
+  createArray: () => [],
+  createDict: () => ({}),
+  set: (target, key, value) => {
+    if (typeof key === "number")
+      target[key] = value;
+    else
+      defineValue(target, key, value);
+  }
+});
 
 // node_modules/plist/dist/parse-binary.js
-var EPOCH_2001 = 9783072e5;
 function readSizedInt(view, offset, size) {
   switch (size) {
     case 1:
@@ -33909,20 +34011,21 @@ function readSizedInt(view, offset, size) {
       return view.getUint16(offset);
     case 4:
       return view.getUint32(offset);
-    case 8: {
-      const hi = view.getUint32(offset);
-      const lo = view.getUint32(offset + 4);
-      return hi * 4294967296 + lo;
-    }
-    default:
-      throw new Error(`Unsupported int size: ${size}`);
   }
+  let value = 0;
+  for (let i = Math.max(0, size - 8); i < size; i++) {
+    value = value * 256 + view.getUint8(offset + i);
+  }
+  return value;
 }
-function parseBinary(data) {
+var MAX_EXT_SIZE_BYTES = 128;
+function parseBinary(data, opts) {
+  const bigint = opts?.bigint !== false;
+  const ops = mergeOperations(defaultParseOperations, opts?.operations);
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const len = data.byteLength;
-  const header = String.fromCharCode(...data.subarray(0, 8));
-  if (header !== "bplist00") {
+  const header = String.fromCharCode(...data.subarray(0, BPLIST_MAGIC_PREFIX.length));
+  if (header !== BPLIST_MAGIC_PREFIX) {
     throw new Error("Invalid binary plist: bad magic");
   }
   if (len < 8 + 32) {
@@ -33934,7 +34037,7 @@ function parseBinary(data) {
   const numObjects = readSizedInt(view, trailerOffset + 8, 8);
   const topObject = readSizedInt(view, trailerOffset + 16, 8);
   const offsetTableOffset = readSizedInt(view, trailerOffset + 24, 8);
-  if (![1, 2, 4, 8].includes(offsetTableOffsetSize) || ![1, 2, 4, 8].includes(objectRefSize)) {
+  if (offsetTableOffsetSize < 1 || objectRefSize < 1) {
     throw new Error("Invalid binary plist: bad trailer int size");
   }
   if (numObjects < 1 || topObject >= numObjects || offsetTableOffset < 8 || offsetTableOffset + numObjects * offsetTableOffsetSize > trailerOffset) {
@@ -33949,6 +34052,7 @@ function parseBinary(data) {
     offsets.push(objOffset);
   }
   const cache = /* @__PURE__ */ new Map();
+  const stringCache = /* @__PURE__ */ new Map();
   const inProgress = /* @__PURE__ */ new Set();
   const objectAreaEnd = offsetTableOffset;
   let budget = objectAreaEnd - 8;
@@ -33968,18 +34072,79 @@ function parseBinary(data) {
     }
     return ref;
   }
+  let headerSize = 0;
+  let headerEnd = 0;
+  function readHeader(objOffset, marker) {
+    let offset = objOffset + 1;
+    const type = marker >> 4;
+    let size = marker & 15;
+    if (type !== 0 && type !== 8 && size === 15) {
+      const extMarker = view.getUint8(offset);
+      offset++;
+      const extSize = 1 << (extMarker & 15);
+      if (extSize > 8) {
+        if (extSize > MAX_EXT_SIZE_BYTES) {
+          throw new Error(`Unsupported int size: ${extSize}`);
+        }
+        if (extSize > objectAreaEnd - offset) {
+          throw new Error("Invalid binary plist: object extends past object area");
+        }
+      }
+      size = readSizedInt(view, offset, extSize);
+      offset += extSize;
+    }
+    headerSize = size;
+    headerEnd = offset;
+  }
+  function readString(objOffset, type, offset, size) {
+    const cached = stringCache.get(objOffset);
+    if (cached !== void 0)
+      return cached;
+    let s = "";
+    if (type === 5) {
+      claim(offset, size);
+      for (let i = 0; i < size; i++) {
+        s += String.fromCharCode(view.getUint8(offset + i));
+      }
+    } else {
+      claim(offset, size * 2);
+      for (let i = 0; i < size; i++) {
+        s += String.fromCharCode(view.getUint16(offset + i * 2));
+      }
+    }
+    stringCache.set(objOffset, s);
+    return s;
+  }
+  function parseKey(index) {
+    const objOffset = offsets[index];
+    const cached = stringCache.get(objOffset);
+    if (cached !== void 0)
+      return cached;
+    const marker = view.getUint8(objOffset);
+    const type = marker >> 4;
+    if (type !== 5 && type !== 6) {
+      const kind = type === 0 ? marker === 0 ? "object" : "boolean" : type === 1 || type === 2 ? "number" : "object";
+      throw new Error(`Invalid plist dictionary key of type ${kind}`);
+    }
+    readHeader(objOffset, marker);
+    const key = readString(objOffset, type, headerEnd, headerSize);
+    assertSafeKey(key);
+    return key;
+  }
   function parseObject(index) {
     const objOffset = offsets[index];
     const cached = cache.get(objOffset);
-    if (cached !== void 0)
+    if (cached !== void 0 || cache.has(objOffset))
       return cached;
     if (inProgress.has(objOffset)) {
       throw new Error("Invalid binary plist: circular object reference");
     }
     inProgress.add(objOffset);
     try {
-      const value = parseObjectUncached(objOffset);
-      if (!(value instanceof Date) && !(value instanceof Uint8Array)) {
+      const marker = view.getUint8(objOffset);
+      const value = parseObjectUncached(objOffset, marker);
+      const type = marker >> 4;
+      if (type !== 3 && type !== 4) {
         cache.set(objOffset, value);
       }
       return value;
@@ -33987,93 +34152,87 @@ function parseBinary(data) {
       inProgress.delete(objOffset);
     }
   }
-  function parseObjectUncached(objOffset) {
-    let offset = objOffset;
-    const marker = view.getUint8(offset);
+  function parseObjectUncached(objOffset, marker) {
+    readHeader(objOffset, marker);
     const type = marker >> 4;
-    let size = marker & 15;
-    offset++;
-    if (type !== 0 && type !== 8 && size === 15) {
-      const extMarker = view.getUint8(offset);
-      offset++;
-      const extSize = 1 << (extMarker & 15);
-      size = readSizedInt(view, offset, extSize);
-      offset += extSize;
-    }
+    const size = headerSize;
+    const offset = headerEnd;
     switch (type) {
       case 0:
         if (marker === 0)
-          return null;
+          return ops.fromPrimitive(null);
         if (marker === 8)
-          return false;
+          return ops.fromPrimitive(false);
         if (marker === 9)
-          return true;
+          return ops.fromPrimitive(true);
         throw new Error(`Unknown singleton: 0x${marker.toString(16)}`);
       case 1: {
         const byteCount = 1 << size;
         if (byteCount <= 4) {
-          return readSizedInt(view, offset, byteCount);
+          return ops.fromPrimitive(readSizedInt(view, offset, byteCount));
         }
-        const hi = view.getInt32(offset);
-        const lo = view.getUint32(offset + 4);
-        return hi * 4294967296 + lo;
+        if (byteCount === 8) {
+          return ops.fromPrimitive(toIntegerResult(view.getBigInt64(offset), bigint));
+        }
+        if (byteCount === 16) {
+          return ops.fromPrimitive(toIntegerResult(view.getBigUint64(offset + 8), bigint));
+        }
+        throw new Error(`Unsupported int size: ${byteCount}`);
       }
       case 2: {
         const byteCount = 1 << size;
-        if (byteCount === 4)
-          return view.getFloat32(offset);
-        if (byteCount === 8)
-          return view.getFloat64(offset);
-        throw new Error(`Unsupported real size: ${byteCount}`);
+        if (byteCount !== 4 && byteCount !== 8) {
+          throw new Error(`Unsupported real size: ${byteCount}`);
+        }
+        claim(offset, byteCount);
+        return ops.fromPrimitive(byteCount === 4 ? view.getFloat32(offset) : view.getFloat64(offset));
       }
       case 3: {
         const timestamp = view.getFloat64(offset);
-        return new Date(timestamp * 1e3 + EPOCH_2001);
+        return ops.createDate(timestamp * 1e3 + EPOCH_2001);
       }
       case 4: {
         if (size > objectAreaEnd - offset) {
           throw new Error("Invalid binary plist: object extends past object area");
         }
-        return new Uint8Array(data.buffer, data.byteOffset + offset, size);
+        return ops.createData(new Uint8Array(data.buffer, data.byteOffset + offset, size));
       }
-      case 5: {
-        claim(offset, size);
-        let s = "";
-        for (let i = 0; i < size; i++) {
-          s += String.fromCharCode(view.getUint8(offset + i));
-        }
-        return s;
-      }
-      case 6: {
-        claim(offset, size * 2);
-        let s = "";
-        for (let i = 0; i < size; i++) {
-          s += String.fromCharCode(view.getUint16(offset + i * 2));
-        }
-        return s;
-      }
+      case 5:
+      // ASCII string
+      case 6:
+        return ops.fromPrimitive(readString(objOffset, type, offset, size));
       case 8: {
         const byteCount = size + 1;
-        return { UID: readSizedInt(view, offset, byteCount) };
+        claim(offset, byteCount);
+        const uid = readSizedInt(view, offset, byteCount);
+        if (uid > 4294967295)
+          throw new RangeError("Binary plist UID exceeds 32 bits");
+        const dict = ops.createDict();
+        ops.set(dict, "CF$UID", ops.fromPrimitive(uid));
+        return dict;
       }
       case 10: {
         claim(offset, size * objectRefSize);
-        const arr = [];
+        const arr = ops.createArray();
         for (let i = 0; i < size; i++) {
           const ref = readRef(offset + i * objectRefSize);
-          arr.push(parseObject(ref));
+          ops.set(arr, i, parseObject(ref));
         }
         return arr;
       }
       case 13: {
         claim(offset, size * 2 * objectRefSize);
-        const dict = {};
+        const dict = ops.createDict();
+        const seen = /* @__PURE__ */ new Set();
         for (let i = 0; i < size; i++) {
           const keyRef = readRef(offset + i * objectRefSize);
           const valRef = readRef(offset + (size + i) * objectRefSize);
-          const key = parseObject(keyRef);
-          assertSafeKey(key);
-          dict[key] = parseObject(valRef);
+          const key = parseKey(keyRef);
+          const value = parseObject(valRef);
+          if (seen.has(key))
+            continue;
+          seen.add(key);
+          ops.set(dict, key, value);
         }
         return dict;
       }
@@ -34085,12 +34244,42 @@ function parseBinary(data) {
 }
 
 // node_modules/plist/dist/parse-openstep.js
+function hexDigit(c) {
+  if (c >= 48 && c <= 57)
+    return c - 48;
+  if (c >= 65 && c <= 70)
+    return c - 55;
+  if (c >= 97 && c <= 102)
+    return c - 87;
+  return -1;
+}
+function isLineEnd(c) {
+  return c === 10 || c === 13 || c === 8232 || c === 8233;
+}
+function isDataWhitespace(c) {
+  return c === 32 || c === 10 || c === 9 || c === 13 || c === 8232 || c === 8233;
+}
+function isQuote(ch) {
+  return ch === '"' || ch === "'";
+}
+var CONTROL_ESCAPES = {
+  a: "\x07",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "	",
+  v: "\v"
+};
+var NEXTSTEP = "\xA0\xC0\xC1\xC2\xC3\xC4\xC5\xC7\xC8\xC9\xCA\xCB\xCC\xCD\xCE\xCF\xD0\xD1\xD2\xD3\xD4\xD5\xD6\xD9\xDA\xDB\xDC\xDD\xDE\xB5\xD7\xF7\xA9\xA1\xA2\xA3\u2044\xA5\u0192\xA7\xA4\u2019\u201C\xAB\u2039\u203A\uFB01\uFB02\xAE\u2013\u2020\u2021\xB7\xA6\xB6\u2022\u201A\u201E\u201D\xBB\u2026\u2030\xAC\xBF\xB9\u02CB\xB4\u02C6\u02DC\xAF\u02D8\u02D9\xA8\xB2\u02DA\xB8\xB3\u02DD\u02DB\u02C7\u2014\xB1\xBC\xBD\xBE\xE0\xE1\xE2\xE3\xE4\xE5\xE7\xE8\xE9\xEA\xEB\xEC\xC6\xED\xAA\xEE\xEF\xF0\xF1\u0141\xD8\u0152\xBA\xF2\xF3\xF4\xF5\xF6\xE6\xF9\xFA\xFB\u0131\xFC\xFD\u0142\xF8\u0153\xDF\xFE\xFF\uFFFD\uFFFD";
 var OpenStepParser = class {
   input;
   pos;
-  constructor(input) {
+  ops;
+  constructor(input, ops) {
     this.input = input;
     this.pos = 0;
+    this.ops = ops;
   }
   skipWhitespaceAndComments() {
     while (this.pos < this.input.length) {
@@ -34100,17 +34289,15 @@ var OpenStepParser = class {
         continue;
       }
       if (ch === "/" && this.pos + 1 < this.input.length && this.input[this.pos + 1] === "*") {
-        this.pos += 2;
-        const end = this.input.indexOf("*/", this.pos);
-        if (end === -1)
-          throw new Error("Unterminated block comment");
-        this.pos = end + 2;
+        const end = this.input.indexOf("*/", this.pos + 2);
+        this.pos = end === -1 ? this.input.length : end + 2;
         continue;
       }
       if (ch === "/" && this.pos + 1 < this.input.length && this.input[this.pos + 1] === "/") {
         this.pos += 2;
-        const end = this.input.indexOf("\n", this.pos);
-        this.pos = end === -1 ? this.input.length : end + 1;
+        while (this.pos < this.input.length && !isLineEnd(this.input.charCodeAt(this.pos))) {
+          this.pos++;
+        }
         continue;
       }
       break;
@@ -34127,46 +34314,95 @@ var OpenStepParser = class {
     if (ch === "(")
       return this.parseArray();
     if (ch === "<")
-      return this.parseData();
-    if (ch === '"')
-      return this.parseQuotedString();
-    return this.parseUnquotedString();
+      return this.ops.createData(this.parseData());
+    return this.ops.fromPrimitive(this.parseString());
+  }
+  parseString() {
+    return isQuote(this.input[this.pos]) ? this.parseQuotedString() : this.parseUnquotedString();
+  }
+  /**
+   * A dict key must be a string. Anything else (e.g. an array) is rejected,
+   * so the `__proto__` check can't be bypassed by a value that merely
+   * coerces to that string.
+   */
+  parseKey() {
+    this.skipWhitespaceAndComments();
+    if (this.pos >= this.input.length) {
+      throw new Error("Unexpected end of input");
+    }
+    const ch = this.input[this.pos];
+    const key = ch === "{" || ch === "(" || ch === "<" ? {} : this.parseString();
+    assertSafeKey(key);
+    return key;
+  }
+  /**
+   * Like CoreFoundation, a plist whose top level is a string followed by more
+   * input is read again as a strings file: dictionary entries without braces.
+   * Anything after another top-level value is an error.
+   */
+  parseTopLevel() {
+    this.skipWhitespaceAndComments();
+    if (this.input.length > 0 && this.pos >= this.input.length) {
+      return this.ops.createDict();
+    }
+    const isString = !"{(<".includes(this.input[this.pos]);
+    const value = this.parseValue();
+    this.skipWhitespaceAndComments();
+    if (this.pos >= this.input.length)
+      return value;
+    if (!isString)
+      throw new Error(`Junk after plist at position ${this.pos}`);
+    this.pos = 0;
+    return this.parseDictContent();
   }
   parseDict() {
     this.pos++;
-    const obj = {};
+    return this.parseDictContent("}");
+  }
+  /** Entries up to `end`, or up to the end of the input when there is none */
+  parseDictContent(end) {
+    const obj = this.ops.createDict();
+    let terminated = true;
     while (true) {
       this.skipWhitespaceAndComments();
-      if (this.pos >= this.input.length)
-        throw new Error("Unterminated dictionary");
-      if (this.input[this.pos] === "}") {
+      if (this.pos >= this.input.length) {
+        if (end)
+          throw new Error("Unterminated dictionary");
+        return obj;
+      }
+      if (this.input[this.pos] === end) {
         this.pos++;
         return obj;
       }
-      const key = this.parseValue();
-      assertSafeKey(key);
+      const key = this.parseKey();
       this.skipWhitespaceAndComments();
-      if (this.pos >= this.input.length || this.input[this.pos] !== "=")
-        throw new Error(`Expected '=' after key "${key}" at position ${this.pos}`);
-      this.pos++;
-      const value = this.parseValue();
-      obj[key] = value;
-      this.skipWhitespaceAndComments();
-      if (this.pos < this.input.length && this.input[this.pos] === ";") {
+      let value;
+      if (terminated && this.input[this.pos] === ";") {
+        value = this.ops.fromPrimitive(key);
+      } else {
+        if (this.pos >= this.input.length || this.input[this.pos] !== "=")
+          throw new Error(`Expected '=' after key "${key}" at position ${this.pos}`);
         this.pos++;
+        value = this.parseValue();
       }
+      this.ops.set(obj, key, value);
+      this.skipWhitespaceAndComments();
+      terminated = this.input[this.pos] === ";";
+      if (terminated)
+        this.pos++;
     }
   }
   parseArray() {
     this.pos++;
-    const arr = [];
+    const arr = this.ops.createArray();
+    let length = 0;
     this.skipWhitespaceAndComments();
     if (this.pos < this.input.length && this.input[this.pos] === ")") {
       this.pos++;
       return arr;
     }
     while (true) {
-      arr.push(this.parseValue());
+      this.ops.set(arr, length++, this.parseValue());
       this.skipWhitespaceAndComments();
       if (this.pos >= this.input.length)
         throw new Error("Unterminated array");
@@ -34186,27 +34422,41 @@ var OpenStepParser = class {
       }
     }
   }
+  /**
+   * Like CoreFoundation's `parsePlistData()`: each byte is two adjacent hex
+   * digits, whitespace may only appear between bytes, and anything else is an
+   * error rather than silently becoming a zero byte.
+   */
   parseData() {
-    this.pos++;
-    let hex = "";
-    while (this.pos < this.input.length) {
-      const ch = this.input[this.pos];
-      if (ch === ">") {
-        this.pos++;
-        const clean = hex.replace(/\s+/g, "");
-        const bytes = new Uint8Array(clean.length / 2);
-        for (let i = 0; i < clean.length; i += 2) {
-          bytes[i / 2] = parseInt(clean.substring(i, i + 2), 16);
+    const { input } = this;
+    const start = ++this.pos;
+    const end = input.indexOf(">", start);
+    if (end === -1)
+      throw new Error("Unterminated data");
+    const bytes = new Uint8Array(end - start >> 1);
+    let length = 0;
+    let pos = start;
+    while (pos < end) {
+      const high = hexDigit(input.charCodeAt(pos));
+      if (high !== -1) {
+        const low = pos + 1 < end ? hexDigit(input.charCodeAt(pos + 1)) : -1;
+        if (low === -1) {
+          throw new Error(`Malformed data at position ${pos}: uneven number of hex digits`);
         }
-        return bytes;
+        bytes[length++] = high << 4 | low;
+        pos += 2;
+      } else if (isDataWhitespace(input.charCodeAt(pos))) {
+        pos++;
+      } else {
+        throw new Error(`Malformed data at position ${pos}: invalid hex digit`);
       }
-      hex += ch;
-      this.pos++;
     }
-    throw new Error("Unterminated data");
+    this.pos = end + 1;
+    return length === bytes.length ? bytes : bytes.slice(0, length);
   }
+  /** A string in double or single quotes. Both take the same escapes. */
   parseQuotedString() {
-    this.pos++;
+    const quote2 = this.input[this.pos++];
     let result = "";
     while (this.pos < this.input.length) {
       const ch = this.input[this.pos];
@@ -34214,34 +34464,10 @@ var OpenStepParser = class {
         this.pos++;
         if (this.pos >= this.input.length)
           throw new Error("Unterminated string escape");
-        const esc = this.input[this.pos];
-        switch (esc) {
-          case '"':
-            result += '"';
-            break;
-          case "\\":
-            result += "\\";
-            break;
-          case "n":
-            result += "\n";
-            break;
-          case "t":
-            result += "	";
-            break;
-          case "r":
-            result += "\r";
-            break;
-          case "0":
-            result += "\0";
-            break;
-          default:
-            result += esc;
-            break;
-        }
-        this.pos++;
+        result += this.parseEscape();
         continue;
       }
-      if (ch === '"') {
+      if (ch === quote2) {
         this.pos++;
         return result;
       }
@@ -34249,6 +34475,21 @@ var OpenStepParser = class {
       this.pos++;
     }
     throw new Error("Unterminated string");
+  }
+  /** Reads the escape after a backslash like CoreFoundation does */
+  parseEscape() {
+    const numeric = /U([\da-fA-F]{1,4})|[0-7]{1,3}/y;
+    numeric.lastIndex = this.pos;
+    const match = numeric.exec(this.input);
+    if (match) {
+      this.pos = numeric.lastIndex;
+      if (match[1])
+        return String.fromCharCode(parseInt(match[1], 16));
+      const code = parseInt(match[0], 8) & 255;
+      return code < 128 ? String.fromCharCode(code) : NEXTSTEP[code - 128];
+    }
+    const ch = this.input[this.pos++];
+    return CONTROL_ESCAPES[ch] ?? ch;
   }
   parseUnquotedString() {
     const start = this.pos;
@@ -34266,17 +34507,90 @@ var OpenStepParser = class {
     return this.input.substring(start, this.pos);
   }
 };
-function parseOpenStep(input) {
-  const parser = new OpenStepParser(input);
-  const value = parser.parseValue();
-  return value;
+function parseOpenStep(input, opts) {
+  const parser = new OpenStepParser(input, mergeOperations(defaultParseOperations, opts?.operations));
+  return parser.parseTopLevel();
 }
 
-// node_modules/plist/dist/parse.js
-function normalizeLineEndings(input) {
-  return input.replace(/\r\n?/g, "\n");
+// node_modules/plist/dist/xml-date.js
+var CF_DATE = /^(-)?(\d+)-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z$/;
+var LEGACY_DATE = /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+function parseXmlDate(text) {
+  const match = CF_DATE.exec(text);
+  let time;
+  if (match) {
+    const [, minus, year, month, day, hours, minutes, seconds] = match;
+    const date = /* @__PURE__ */ new Date(0);
+    date.setUTCFullYear((minus ? -1 : 1) * Number(year), Number(month) - 1, Number(day));
+    time = date.setUTCHours(Number(hours), Number(minutes), Number(seconds), 0);
+  } else {
+    const value = text.trim();
+    time = LEGACY_DATE.test(value) ? Date.parse(value) : NaN;
+  }
+  if (!Number.isFinite(time)) {
+    throw new Error("Invalid plist date");
+  }
+  return time;
 }
-function base64ToUint8Array(base64) {
+
+// node_modules/plist/dist/xml-real.js
+function parseXmlReal(text) {
+  const value = text.trim();
+  if (/^nan$/i.test(value))
+    return NaN;
+  if (/^[+-]?inf(?:inity)?$/i.test(value)) {
+    return value.startsWith("-") ? -Infinity : Infinity;
+  }
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) {
+    throw new Error("Invalid plist real");
+  }
+  return Number(value);
+}
+
+// node_modules/plist/dist/xml-integer.js
+var MAX_DIGITS = 20;
+var MAX_HEX_DIGITS = 16;
+var WS = "[\\x00-\\x20\\x7f\\u2000-\\u200b\\u202f\\u205f\\u3000]";
+var XML_INTEGER = new RegExp(`^${WS}*(?:([+-])${WS}*)?(?:0[xX]([\\da-fA-F]+)|(\\d+))$`);
+function parseXmlInteger(text, bigint) {
+  const match = XML_INTEGER.exec(text);
+  if (!match) {
+    throw new Error(`Invalid <integer> ${JSON.stringify(text.length > 40 ? `${text.slice(0, 40)}\u2026` : text)}: expected an optionally signed decimal or 0x-prefixed hexadecimal integer`);
+  }
+  const [, sign, hex, decimal] = match;
+  const raw = hex ?? decimal;
+  const firstNonZero = raw.search(/[^0]/);
+  const digits = firstNonZero === -1 ? "0" : raw.slice(firstNonZero);
+  if (digits.length > (hex ? MAX_HEX_DIGITS : MAX_DIGITS)) {
+    throw new Error("Integer overflow: <integer> is outside the 64-bit range");
+  }
+  const magnitude = BigInt(hex ? `0x${digits}` : digits);
+  const value = sign === "-" ? -magnitude : magnitude;
+  if (!isIntegerInRange(value)) {
+    throw new Error("Integer overflow: <integer> is outside the 64-bit range");
+  }
+  return toIntegerResult(value, bigint);
+}
+
+// node_modules/plist/dist/base64.js
+var fromCharCode = String.fromCharCode;
+var apply = Reflect.apply;
+var CHUNK_SIZE = 32768;
+function encodeBase64(bytes) {
+  const length = bytes.length;
+  let binary = "";
+  let chunk = new Uint16Array(Math.min(CHUNK_SIZE, length));
+  for (let start = 0; start < length; start += CHUNK_SIZE) {
+    const size = Math.min(CHUNK_SIZE, length - start);
+    if (size !== chunk.length)
+      chunk = new Uint16Array(size);
+    for (let i = 0; i < size; i++)
+      chunk[i] = bytes[start + i];
+    binary += apply(fromCharCode, null, chunk);
+  }
+  return btoa(binary);
+}
+function decodeBase64(base64) {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
@@ -34284,158 +34598,267 @@ function base64ToUint8Array(base64) {
   }
   return bytes;
 }
+
+// node_modules/plist/dist/decode-text.js
+function decodeText(bytes) {
+  const [b0, b1, b2] = bytes;
+  if (b0 === 239 && b1 === 187 && b2 === 191)
+    return decode("utf-8", bytes);
+  if (b0 === 254 && b1 === 255)
+    return decode("utf-16be", bytes);
+  if (b0 === 255 && b1 === 254)
+    return decode("utf-16le", bytes);
+  if (bytes.length >= 2 && b0 === 0)
+    return decode("utf-16be", bytes);
+  if (bytes.length >= 2 && b1 === 0)
+    return decode("utf-16le", bytes);
+  return decode(declaredEncoding(bytes) ?? "utf-8", bytes);
+}
+function declaredEncoding(bytes) {
+  let head = "";
+  for (let i = 0; i < bytes.length && i < 256; i++)
+    head += String.fromCharCode(bytes[i]);
+  const match = /^\s*<\?xml[^>]*?\sencoding\s*=\s*(["'])([^"']*)\1/.exec(head);
+  return match?.[2];
+}
+function decode(encoding, bytes) {
+  let decoder;
+  try {
+    decoder = new TextDecoder(encoding);
+  } catch {
+    throw new Error(`Encountered unknown encoding (${encoding})`);
+  }
+  return decoder.decode(bytes);
+}
+
+// node_modules/plist/dist/parse-xml.js
 var TEXT_NODE = 3;
 var CDATA_NODE = 4;
+var PROCESSING_INSTRUCTION_NODE = 7;
 var COMMENT_NODE = 8;
 function shouldIgnoreNode(node) {
-  return node.nodeType === TEXT_NODE || node.nodeType === COMMENT_NODE || node.nodeType === CDATA_NODE;
+  return node.nodeType === TEXT_NODE || node.nodeType === COMMENT_NODE || node.nodeType === PROCESSING_INSTRUCTION_NODE || node.nodeType === CDATA_NODE;
 }
 function isEmptyNode(node) {
-  if (!node.childNodes || node.childNodes.length === 0) {
-    return true;
-  } else {
-    return false;
+  return !node.childNodes || node.childNodes.length === 0;
+}
+function textOf(node) {
+  let text = "";
+  for (let i = 0; i < node.childNodes.length; i++) {
+    const type = node.childNodes[i].nodeType;
+    if (type === TEXT_NODE || type === CDATA_NODE) {
+      text += node.childNodes[i].nodeValue;
+    }
   }
+  return text;
 }
 function invariant(test, message) {
   if (!test) {
     throw new Error(message);
   }
 }
-function parse(xml) {
-  if (xml instanceof ArrayBuffer) {
-    return parseBinary(new Uint8Array(xml));
-  }
-  if (xml instanceof Uint8Array) {
-    return parseBinary(xml);
-  }
-  if (typeof xml === "string" && xml.startsWith("bplist")) {
-    const encoder = new TextEncoder();
-    return parseBinary(encoder.encode(xml));
-  }
-  if (typeof xml === "string") {
-    const trimmed = xml.trimStart();
-    if ((trimmed[0] === "{" || trimmed[0] === "(") && !trimmed.startsWith("<?xml") && !trimmed.startsWith("<!DOCTYPE") && !trimmed.startsWith("<plist")) {
-      return parseOpenStep(xml);
-    }
-  }
-  const doc = new import_xmldom.DOMParser({ normalizeLineEndings }).parseFromString(xml, "text/xml");
-  const root = doc.documentElement;
-  invariant(root !== null && root.nodeName === "plist", "malformed document. First element should be <plist>");
-  let plist = parsePlistXML(root);
-  if (Array.isArray(plist) && plist.length == 1)
-    plist = plist[0];
-  return plist;
+function createParse(parseXml2) {
+  return ((xml, opts) => parseDocument(xml, opts, parseXml2));
 }
-function parsePlistXML(node) {
-  if (!node)
-    return null;
-  if (node.nodeName === "plist") {
-    const new_arr = [];
-    if (isEmptyNode(node)) {
-      return new_arr;
+function parseDocument(input, opts, parseXml2) {
+  const bigint = opts?.bigint !== false;
+  const operations = opts?.operations;
+  let text;
+  if (typeof input === "string") {
+    if (input.startsWith("bplist")) {
+      return parseBinary(new TextEncoder().encode(input), { bigint, operations });
     }
+    text = input;
+  } else {
+    const bytes = isArrayBuffer(input) ? new Uint8Array(input) : input;
+    if (!isUint8Array(bytes)) {
+      throw new TypeError("Expected a string, Uint8Array or ArrayBuffer");
+    }
+    if (startsWithBinaryMagic(bytes)) {
+      return parseBinary(bytes, { bigint, operations });
+    }
+    text = decodeText(bytes);
+  }
+  if (text.charCodeAt(0) === 65279)
+    text = text.slice(1);
+  const start = text.search(/\S/);
+  if (start === -1 || text[start] !== "<") {
+    return parseOpenStep(text, { operations });
+  }
+  let root;
+  try {
+    root = parseXml2(text.slice(start)).documentElement;
+  } catch (err) {
+    try {
+      return parseOpenStep(text, { operations });
+    } catch {
+      throw err;
+    }
+  }
+  const parser = new XmlPlistParser(bigint, mergeOperations(defaultParseOperations, operations));
+  invariant(root !== null && (root.nodeName === "plist" || PLIST_TAGS.has(root.nodeName)), "malformed document. First element should be <plist>");
+  return root.nodeName === "plist" ? parser.parsePlist(root) : parser.parseNode(root);
+}
+var PLIST_TAGS = /* @__PURE__ */ new Set(["dict", "array", "string", "key", "integer", "real", "data", "date", "true", "false"]);
+function startsWithBinaryMagic(bytes) {
+  const magic = "bplist";
+  if (bytes.length < magic.length)
+    return false;
+  for (let i = 0; i < magic.length; i++) {
+    if (bytes[i] !== magic.charCodeAt(i))
+      return false;
+  }
+  return true;
+}
+var XmlPlistParser = class {
+  bigint;
+  ops;
+  constructor(bigint, ops) {
+    this.bigint = bigint;
+    this.ops = ops;
+  }
+  /**
+   * The root <plist> node is interpreted as an array of its children, so a
+   * single child (the usual case) is returned by itself.
+   */
+  parsePlist(node) {
+    const children2 = [];
     for (let i = 0; i < node.childNodes.length; i++) {
-      if (!shouldIgnoreNode(node.childNodes[i])) {
-        new_arr.push(parsePlistXML(node.childNodes[i]));
-      }
+      if (!shouldIgnoreNode(node.childNodes[i]))
+        children2.push(node.childNodes[i]);
     }
-    return new_arr;
-  } else if (node.nodeName === "dict") {
-    const new_obj = {};
-    let key = null;
-    let counter = 0;
-    if (isEmptyNode(node)) {
-      return new_obj;
+    if (children2.length === 1)
+      return this.parseNode(children2[0]);
+    const arr = this.ops.createArray();
+    for (let i = 0; i < children2.length; i++) {
+      this.ops.set(arr, i, this.parseNode(children2[i]));
     }
-    for (let i = 0; i < node.childNodes.length; i++) {
-      if (shouldIgnoreNode(node.childNodes[i]))
-        continue;
-      if (counter % 2 === 0) {
-        invariant(node.childNodes[i].nodeName === "key", "Missing key while parsing <dict/>.");
-        key = parsePlistXML(node.childNodes[i]);
-      } else {
-        invariant(node.childNodes[i].nodeName !== "key", "Unexpected <key> while parsing <dict/>. Keys and values must alternate.");
-        new_obj[key] = parsePlistXML(node.childNodes[i]);
-      }
-      counter += 1;
-    }
-    if (counter % 2 === 1) {
-      new_obj[key] = "";
-    }
-    return new_obj;
-  } else if (node.nodeName === "array") {
-    const new_arr = [];
-    if (isEmptyNode(node)) {
-      return new_arr;
-    }
-    for (let i = 0; i < node.childNodes.length; i++) {
-      if (!shouldIgnoreNode(node.childNodes[i])) {
-        const res = parsePlistXML(node.childNodes[i]);
-        if (null != res)
-          new_arr.push(res);
-      }
-    }
-    return new_arr;
-  } else if (node.nodeName === "#text") {
-  } else if (node.nodeName === "key") {
+    return arr;
+  }
+  /** The text of a <key>, validated host-side */
+  parseKey(node) {
     if (isEmptyNode(node)) {
       return "";
     }
-    invariant(node.childNodes[0].nodeValue !== "__proto__", "__proto__ keys can lead to prototype pollution. More details on CVE-2022-22912");
-    return node.childNodes[0].nodeValue;
-  } else if (node.nodeName === "string") {
-    let res = "";
-    if (isEmptyNode(node)) {
-      return res;
-    }
-    for (let i = 0; i < node.childNodes.length; i++) {
-      const type = node.childNodes[i].nodeType;
-      if (type === TEXT_NODE || type === CDATA_NODE) {
-        res += node.childNodes[i].nodeValue;
-      }
-    }
-    return res;
-  } else if (node.nodeName === "integer") {
-    invariant(!isEmptyNode(node), 'Cannot parse "" as integer.');
-    return parseInt(node.childNodes[0].nodeValue, 10);
-  } else if (node.nodeName === "real") {
-    invariant(!isEmptyNode(node), 'Cannot parse "" as real.');
-    let res = "";
-    for (let i = 0; i < node.childNodes.length; i++) {
-      if (node.childNodes[i].nodeType === TEXT_NODE) {
-        res += node.childNodes[i].nodeValue;
-      }
-    }
-    return parseFloat(res);
-  } else if (node.nodeName === "data") {
-    let res = "";
-    if (isEmptyNode(node)) {
-      return base64ToUint8Array(res);
-    }
-    for (let i = 0; i < node.childNodes.length; i++) {
-      if (node.childNodes[i].nodeType === TEXT_NODE) {
-        res += node.childNodes[i].nodeValue.replace(/\s+/g, "");
-      }
-    }
-    return base64ToUint8Array(res);
-  } else if (node.nodeName === "date") {
-    invariant(!isEmptyNode(node), 'Cannot parse "" as Date.');
-    return new Date(node.childNodes[0].nodeValue);
-  } else if (node.nodeName === "null") {
-    return null;
-  } else if (node.nodeName === "true") {
-    return true;
-  } else if (node.nodeName === "false") {
-    return false;
-  } else {
-    throw new Error("Invalid PLIST tag " + node.nodeName);
+    const key = textOf(node);
+    assertSafeKey(key);
+    return key;
   }
-  return null;
+  parseNode(node) {
+    const ops = this.ops;
+    if (node.nodeName === "plist") {
+      const array = ops.createArray();
+      let length = 0;
+      for (let i = 0; i < node.childNodes.length; i++) {
+        if (!shouldIgnoreNode(node.childNodes[i])) {
+          ops.set(array, length++, this.parseNode(node.childNodes[i]));
+        }
+      }
+      return array;
+    } else if (node.nodeName === "dict") {
+      const dict = ops.createDict();
+      let key = null;
+      let counter = 0;
+      if (isEmptyNode(node)) {
+        return dict;
+      }
+      for (let i = 0; i < node.childNodes.length; i++) {
+        if (shouldIgnoreNode(node.childNodes[i]))
+          continue;
+        if (counter % 2 === 0) {
+          invariant(node.childNodes[i].nodeName === "key", "Missing key while parsing <dict/>.");
+          key = this.parseKey(node.childNodes[i]);
+        } else {
+          invariant(node.childNodes[i].nodeName !== "key", "Unexpected <key> while parsing <dict/>. Keys and values must alternate.");
+          ops.set(dict, key, this.parseNode(node.childNodes[i]));
+        }
+        counter += 1;
+      }
+      invariant(counter % 2 === 0, `Value missing for key ${JSON.stringify(key)} inside <dict/>.`);
+      return dict;
+    } else if (node.nodeName === "array") {
+      const array = ops.createArray();
+      if (isEmptyNode(node)) {
+        return array;
+      }
+      let length = 0;
+      for (let i = 0; i < node.childNodes.length; i++) {
+        const child2 = node.childNodes[i];
+        if (!shouldIgnoreNode(child2) && child2.nodeName !== "null") {
+          ops.set(array, length++, this.parseNode(child2));
+        }
+      }
+      return array;
+    } else if (node.nodeName === "key") {
+      return ops.fromPrimitive(this.parseKey(node));
+    } else if (node.nodeName === "string") {
+      return ops.fromPrimitive(isEmptyNode(node) ? "" : textOf(node));
+    } else if (node.nodeName === "integer") {
+      invariant(!isEmptyNode(node), 'Cannot parse "" as integer.');
+      return ops.fromPrimitive(parseXmlInteger(textOf(node), this.bigint));
+    } else if (node.nodeName === "real") {
+      invariant(!isEmptyNode(node), 'Cannot parse "" as real.');
+      return ops.fromPrimitive(parseXmlReal(textOf(node)));
+    } else if (node.nodeName === "data") {
+      let base64 = "";
+      for (let i = 0; i < node.childNodes.length; i++) {
+        if (node.childNodes[i].nodeType === TEXT_NODE) {
+          base64 += node.childNodes[i].nodeValue.replace(/\s+/g, "");
+        }
+      }
+      return ops.createData(decodeBase64(base64));
+    } else if (node.nodeName === "date") {
+      invariant(!isEmptyNode(node), 'Cannot parse "" as Date.');
+      return ops.createDate(parseXmlDate(node.textContent ?? ""));
+    } else if (node.nodeName === "null") {
+      return ops.fromPrimitive(null);
+    } else if (node.nodeName === "true") {
+      return ops.fromPrimitive(true);
+    } else if (node.nodeName === "false") {
+      return ops.fromPrimitive(false);
+    } else {
+      throw new Error("Invalid PLIST tag " + node.nodeName);
+    }
+  }
+};
+
+// node_modules/plist/dist/parse.js
+function normalizeLineEndings(input) {
+  return input.replace(/\r\n?/g, "\n");
 }
+var parseXml = (xml) => new import_xmldom.DOMParser({ normalizeLineEndings }).parseFromString(xml, "text/xml");
+var parse = createParse(parseXml);
 
 // node_modules/plist/dist/build.js
 var import_xmlbuilder = __toESM(require_lib2(), 1);
+
+// node_modules/plist/dist/json.js
+var rawJSON = JSON.rawJSON;
+function createJsonReplacer(opts = {}) {
+  const bigint = opts.bigint ?? "string";
+  if (bigint !== "string" && bigint !== "number") {
+    throw new TypeError(`Invalid bigint option: ${String(bigint)}`);
+  }
+  if (bigint === "number" && typeof rawJSON !== "function") {
+    throw new TypeError("{ bigint: 'number' } needs JSON.rawJSON(), which this runtime doesn't have");
+  }
+  return function(key, value) {
+    if (typeof value === "bigint") {
+      return bigint === "number" ? rawJSON(String(value)) : String(value);
+    }
+    if (typeof value === "object" && value !== null) {
+      if (isUint8Array(value))
+        return encodeBase64(value);
+      if (!Array.isArray(value) && typeof this === "object" && this !== null) {
+        const original = this[key];
+        if (original !== value && isUint8Array(original))
+          return encodeBase64(original);
+      }
+    }
+    return value;
+  };
+}
+var jsonReplacer = createJsonReplacer();
 
 // node_modules/bplist-parser/dist/index.mjs
 var debug2 = false;

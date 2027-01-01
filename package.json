@@ -35,7 +35,7 @@
     "@actions/io": "~3.0.0",
     "adm-zip": "~0.6.0",
     "bplist-parser": "~0.6.0",
-    "plist": "~5.1.2"
+    "plist": "~6.0.2"
   },
   "devDependencies": {
     "@types/node": "~24.19.5",
